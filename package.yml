@@ -1,0 +1,15 @@
+author: donetick
+description: 简化任务与家务，支持协作管理日常事项。
+homepage: https://github.com/donetick/donetick
+license: AGPL-3.0
+locales:
+    en-US:
+        description: Simplify tasks and chores together.
+        name: Donetick
+    zh-CN:
+        description: 简化任务与家务，支持协作管理日常事项。
+        name: Donetick
+min_os_version: 1.5.0
+name: Donetick
+package: cloud.lazycat.app.donetick
+version: 0.1.91
