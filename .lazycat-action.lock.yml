@@ -14,9 +14,9 @@ images:
       runtime_ref: registry.lazycat.cloud/peter/donetick/donetick:11bf0a9ba6325da7
 application:
     package: cloud.lazycat.app.donetick
-    version: 0.1.92
-    lpk_sha256: fd2a663a7fdd96489898a9c2ac1447ac3029d2456ea7eefaa200109496111d10
+    version: 0.1.93
+    lpk_sha256: e670e308d81d177ac71e15b120e68ea101a5524943f99866d9be4ecca78738f0
     changelog: |-
         Upstream 0.1.92
         - Add migration to backfill API token scopes for pre-existing tokens
-packaged_at: 2026-12-15T10:28:14.292644033Z
+packaged_at: 2026-12-15T10:33:31.320844824Z
