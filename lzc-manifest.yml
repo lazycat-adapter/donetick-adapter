@@ -1,17 +1,18 @@
 application:
-    background_task: false
-    health_check:
-        test_url: http://web.cloud.lazycat.app.donetick.lzcapp:2021/api/v1/health
-    routes:
-        - /=http://web.cloud.lazycat.app.donetick.lzcapp:2021
-    subdomain: donetick
+  background_task: false
+  health_check:
+    test_url: http://web.cloud.lazycat.app.donetick.lzcapp:2021/api/v1/health
+  routes:
+    - /=http://web.cloud.lazycat.app.donetick.lzcapp:2021
+  subdomain: donetick
 services:
-    web:
-        binds:
-            - /lzcapp/var/web:/donetick-data
-            - /lzcapp/var/config:/config
-        command: /donetick
-        environment:
-            - DT_ENV=selfhosted
-            - DT_JWT_SECRET={{ stable_secret "donetick-jwt-secret" | sha256sum }}
-        image: donetick/donetick@sha256:2a9bc9ef5e874d74351b8711d2950bb4cd7df83ab24cf6cbab5f97b1450a5673
+  web:
+    binds:
+      - /lzcapp/var/web:/donetick-data
+      - /lzcapp/var/config:/config
+    command: /donetick
+    environment:
+      - DT_ENV=selfhosted
+      - DT_JWT_SECRET={{ stable_secret "donetick-jwt-secret" | sha256sum }}
+    # upstream: donetick/donetick:v0.1.91@sha256:e1a14fc91c25b218c68e28d553895f55f24b2ac7e35dc08329e95f39c77a7534
+    image: registry.lazycat.cloud/peter/donetick/donetick:11bf0a9ba6325da7

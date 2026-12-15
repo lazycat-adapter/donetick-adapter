@@ -1,0 +1,22 @@
+version: 2
+source:
+    kind: git
+    version: 0.1.91
+    ref: refs/tags/v0.1.91
+    revision: d899231e2100030183e5ac2ffa60fd6fab5a36f6
+    tag: v0.1.91
+fingerprint: sha256:9d6e18ee65120025c0fa2a31ba69ab9a7601a9e2a3fe3569480ca5eb8645808e
+status: packaged
+images:
+    - id: web
+      source_ref: donetick/donetick:v0.1.91@sha256:e1a14fc91c25b218c68e28d553895f55f24b2ac7e35dc08329e95f39c77a7534
+      source_digest: sha256:e1a14fc91c25b218c68e28d553895f55f24b2ac7e35dc08329e95f39c77a7534
+      runtime_ref: registry.lazycat.cloud/peter/donetick/donetick:11bf0a9ba6325da7
+application:
+    package: cloud.lazycat.app.donetick
+    version: 0.1.92
+    lpk_sha256: fd2a663a7fdd96489898a9c2ac1447ac3029d2456ea7eefaa200109496111d10
+    changelog: |-
+        Upstream 0.1.92
+        - Add migration to backfill API token scopes for pre-existing tokens
+packaged_at: 2026-12-15T10:28:14.292644033Z
