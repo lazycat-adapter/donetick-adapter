@@ -12,4 +12,4 @@ locales:
 min_os_version: 1.5.0
 name: Donetick
 package: cloud.lazycat.app.donetick
-version: 0.1.93
+version: 0.1.94
