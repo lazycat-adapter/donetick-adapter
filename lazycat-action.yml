@@ -30,7 +30,7 @@ stores:
     official:
         continue_if_newer_version: true
         create_if_missing: false
-        enabled: false
+        enabled: true
         skip_if_version_exists: true
 update:
     allow_downgrade: false
