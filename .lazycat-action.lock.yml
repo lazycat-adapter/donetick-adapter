@@ -6,7 +6,7 @@ source:
     revision: d899231e2100030183e5ac2ffa60fd6fab5a36f6
     tag: v0.1.91
 fingerprint: sha256:9d6e18ee65120025c0fa2a31ba69ab9a7601a9e2a3fe3569480ca5eb8645808e
-status: packaged
+status: submitted
 images:
     - id: web
       source_ref: donetick/donetick:v0.1.91@sha256:e1a14fc91c25b218c68e28d553895f55f24b2ac7e35dc08329e95f39c77a7534
@@ -14,7 +14,7 @@ images:
       runtime_ref: registry.lazycat.cloud/peter/donetick/donetick:11bf0a9ba6325da7
 application:
     package: cloud.lazycat.app.donetick
-    version: 0.1.92
+    version: 0.1.93
     lpk_sha256: 900f63d99224f3df2514a635e4e23ee09570519cce1e47dbf5c3a2da4a548dd7
     changelog: |-
         Upstream 0.1.92
