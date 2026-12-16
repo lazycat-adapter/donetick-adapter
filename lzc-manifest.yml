@@ -1,18 +1,80 @@
 application:
-  background_task: false
-  health_check:
-    test_url: http://web.cloud.lazycat.app.donetick.lzcapp:2021/api/v1/health
-  routes:
-    - /=http://web.cloud.lazycat.app.donetick.lzcapp:2021
-  subdomain: donetick
+    background_task: false
+    health_check:
+        test_url: http://web.cloud.lazycat.app.donetick.lzcapp:2021/api/v1/health
+    injects:
+        - auth_required: true
+          do:
+            - src: |
+                const bridgePrefix = "/__lazycat_file_bridge";
+                const requestHost = String(ctx.request.host || "")
+                  .split(":")[0]
+                  .toLowerCase();
+                const firstDot = requestHost.indexOf(".");
+                const method = String(ctx.request.method || "").toUpperCase();
+
+                if (
+                  firstDot <= 0 ||
+                  !/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.){2,}heiyu\.space$/.test(requestHost) ||
+                  !["GET", "HEAD", "PUT"].includes(method)
+                ) {
+                  ctx.response.send(
+                    ["GET", "HEAD", "PUT"].includes(method) ? 400 : 405,
+                    "Invalid LazyCat file bridge request",
+                  );
+                  return;
+                }
+
+                const boxDomain = requestHost.slice(firstDot + 1);
+                const fileOrigin = "https://file." + boxDomain;
+                // Restrict the derived target even when a proxy passes an encoded path.
+                const requestPath = String(ctx.request.path || "");
+                const suffix = requestPath.slice(bridgePrefix.length);
+                if (!requestPath.startsWith(bridgePrefix + "/") || suffix.includes("//")) {
+                  ctx.response.send(400, "Invalid file path");
+                  return;
+                }
+                for (const part of suffix.split("/")) {
+                  let decoded;
+                  try { decoded = decodeURIComponent(part); }
+                  catch { ctx.response.send(400, "Invalid file path"); return; }
+                  if (decoded === "." || decoded === ".." || /[\/\\?#\x00-\x1f\x7f]|%[0-9a-f]{2}/i.test(decoded)) {
+                    ctx.response.send(400, "Invalid file path");
+                    return;
+                  }
+                }
+                const targetPath = "/files/home" + suffix;
+
+                ctx.headers.del("Origin");
+                ctx.headers.del("Referer");
+                ctx.proxy.to(fileOrigin, {
+                  path: targetPath,
+                  query: ctx.request.raw_query,
+                  use_target_host: true,
+                  timeout_ms: 120000,
+                  on_fail: "error",
+                });
+          id: lazycat-file-bridge
+          "on": request
+          when:
+            - /__lazycat_file_bridge/*
+        - auth_required: true
+          do:
+            - src: file:///lzcapp/pkg/content/lazycat-injects/lzc-file-chooser-inject.js
+          id: open-save-chooser
+          "on": browser
+          when:
+            - /*
+    routes:
+        - /=http://web.cloud.lazycat.app.donetick.lzcapp:2021
+    subdomain: donetick
 services:
-  web:
-    binds:
-      - /lzcapp/var/web:/donetick-data
-      - /lzcapp/var/config:/config
-    command: /donetick
-    environment:
-      - DT_ENV=selfhosted
-      - DT_JWT_SECRET={{ stable_secret "donetick-jwt-secret" | sha256sum }}
-    # upstream: donetick/donetick:v0.1.91@sha256:e1a14fc91c25b218c68e28d553895f55f24b2ac7e35dc08329e95f39c77a7534
-    image: registry.lazycat.cloud/peter/donetick/donetick:11bf0a9ba6325da7
+    web:
+        binds:
+            - /lzcapp/var/web:/donetick-data
+            - /lzcapp/var/config:/config
+        command: /donetick
+        environment:
+            - DT_ENV=selfhosted
+            - DT_JWT_SECRET={{ stable_secret "donetick-jwt-secret" | sha256sum }}
+        image: donetick/donetick@sha256:2a9bc9ef5e874d74351b8711d2950bb4cd7df83ab24cf6cbab5f97b1450a5673
