@@ -31,7 +31,8 @@ reviews:
       fingerprint: sha256:9d6e18ee65120025c0fa2a31ba69ab9a7601a9e2a3fe3569480ca5eb8645808e
       application_version: 0.1.93
       lpk_sha256: e670e308d81d177ac71e15b120e68ea101a5524943f99866d9be4ecca78738f0
-      status: waiting
+      status: rejected
+      reason: 更新之后，原来创建的账号密码无法登陆，新版应用里面有些地方缺少文件拦截
       created_at: 2026-12-15T10:33:50.089Z
       submitted_at: 2026-12-15T10:33:50.2430919Z
-      checked_at: 2026-12-15T10:33:50.243092321Z
+      checked_at: 2026-12-16T07:24:25.31387053Z
