@@ -1,8 +1,54 @@
+usage: |
+    首次打开请先注册或登录 Donetick 账号；登录成功或修改密码后，懒猫微服会自动为当前微服用户记住账号密码，下次进入登录页时自动填充账号密码。
+    数据库、上传文件与配置文件持久保存在 /lzcapp/var/donetick-data 与 /lzcapp/var/config。
 application:
     background_task: false
     health_check:
-        test_url: http://web.cloud.lazycat.app.donetick.lzcapp:2021/api/v1/health
+        test_url: http://web:2021/api/v1/health
+    public_path:
+        - /api/v1/health
+        - /health
     injects:
+        - auth_required: false
+          do: |
+            ctx.response.send(
+              200,
+              [
+                "self.addEventListener('install', () => self.skipWaiting());",
+                "self.addEventListener('activate', (event) => {",
+                "  event.waitUntil((async () => {",
+                "    const keys = await caches.keys();",
+                "    await Promise.all(keys.map((key) => caches.delete(key)));",
+                "    await self.clients.claim();",
+                "    if (keys.length > 0) {",
+                "      const clients = await self.clients.matchAll({ type: 'window' });",
+                "      for (const client of clients) { client.navigate(client.url); }",
+                "    }",
+                "  })());",
+                "});",
+              ].join("\n"),
+              {
+                content_type: "application/javascript; charset=utf-8",
+                headers: {
+                  "Cache-Control": "no-store, no-cache, must-revalidate",
+                  "Service-Worker-Allowed": "/",
+                },
+              },
+            );
+          id: donetick-disable-sw
+          "on": request
+          when:
+            - /sw.js
+        - auth_required: false
+          do: |
+            const ct = String(ctx.headers.get("Content-Type") || "").toLowerCase();
+            if (ct.startsWith("text/html")) {
+              ctx.headers.set("Cache-Control", "no-store, no-cache, must-revalidate");
+            }
+          id: donetick-html-no-store
+          "on": response
+          when:
+            - /*
         - auth_required: true
           do:
             - src: |
@@ -61,20 +107,146 @@ application:
         - auth_required: true
           do:
             - src: file:///lzcapp/pkg/content/lazycat-injects/lzc-file-chooser-inject.js
+              params:
+                diskRoot: /_lzc/files/home
+                fileBridgeRoot: /__lazycat_file_bridge
+                fallbackMime: application/octet-stream
+                locale: auto
+                hooks:
+                  fileSystemAccess: true
+                  fileInput: true
+                  downloadAnchor: true
           id: open-save-chooser
           "on": browser
           when:
             - /*
-    routes:
-        - /=http://web.cloud.lazycat.app.donetick.lzcapp:2021
+        - auth_required: true
+          do: |
+            if (!ctx.safe_uid) return;
+            const path = String(ctx.request.path || "");
+            const method = String(ctx.request.method || "").toUpperCase();
+
+            const isSignup = (path === "/api/v1/auth/" || path === "/api/v1/auth") && method === "POST";
+            const isLogin = (path === "/api/v1/auth/login" || path === "/api/v1/auth/login/legacy") && method === "POST";
+            const isChangePassword = path === "/api/v1/users/change_password" && method === "PUT";
+            const isResetPassword = path === "/api/v1/auth/password" && method === "POST";
+            if (!isSignup && !isLogin && !isChangePassword && !isResetPassword) return;
+
+            // Do not overwrite the signed-in user's saved password while impersonating a sub-account.
+            if (isChangePassword && ctx.headers.get("X-Impersonate-User-ID")) return;
+
+            let payload = null;
+            try {
+              payload = ctx.body.getJSON();
+            } catch {
+              return;
+            }
+            if (!payload || typeof payload !== "object") return;
+
+            const password = typeof payload.password === "string" ? payload.password : "";
+            if (!password) return;
+
+            if (isSignup || isLogin) {
+              const username = typeof payload.username === "string" ? payload.username.trim() : "";
+              if (!username) return;
+              ctx.flow.set("donetick.pending", {
+                kind: isLogin ? "login" : "signup",
+                username,
+                password,
+              });
+              return;
+            }
+
+            ctx.flow.set("donetick.pending", {
+              kind: "password",
+              password,
+            });
+          id: donetick-capture-credentials
+          "on": request
+          when:
+            - /api/v1/auth/
+            - /api/v1/auth
+            - /api/v1/auth/login
+            - /api/v1/auth/login/legacy
+            - /api/v1/users/change_password
+            - /api/v1/auth/password
+        - auth_required: true
+          do: |
+            if (!ctx.safe_uid) return;
+            const status = Number(ctx.status || 0);
+            if (status < 200 || status >= 300) return;
+
+            const pending = ctx.flow.get("donetick.pending");
+            if (!pending || typeof pending !== "object") return;
+
+            if (pending.kind === "login") {
+              let result = null;
+              try {
+                result = ctx.body.getJSON();
+              } catch {
+                return;
+              }
+              if (!result || typeof result !== "object") return;
+              const hasToken =
+                (typeof result.token === "string" && result.token.length > 0) ||
+                (typeof result.access_token === "string" && result.access_token.length > 0);
+              if (!hasToken && result.mfaRequired !== true) return;
+            }
+
+            if (typeof pending.username === "string" && pending.username.length > 0) {
+              ctx.persist.set("donetick.username", pending.username);
+            }
+            if (typeof pending.password === "string" && pending.password.length > 0) {
+              ctx.persist.set("donetick.password", pending.password);
+            }
+          id: donetick-commit-credentials
+          "on": response
+          when:
+            - /api/v1/auth/
+            - /api/v1/auth
+            - /api/v1/auth/login
+            - /api/v1/auth/login/legacy
+            - /api/v1/users/change_password
+            - /api/v1/auth/password
+        - auth_required: true
+          do:
+            - params:
+                autoSubmit: false
+                formSelector: 'form:has(input[autocomplete="current-password"])'
+                password:
+                  $persist: donetick.password
+                requireUser: true
+                retryCount: 10
+                retryIntervalMs: 300
+                submitMode: requestSubmit
+                submitSelector: 'button[type="submit"]'
+                user:
+                  $persist: donetick.username
+                userSelector: 'input[name="username"]'
+                passwordSelector: 'input[autocomplete="current-password"]'
+              src: builtin://simple-inject-password
+          id: donetick-login-autofill
+          "on": browser
+          when:
+            - /*
+    upstreams:
+        - backend: http://web:2021
+          disable_trim_location: true
+          location: /
+          use_backend_host: false
     subdomain: donetick
 services:
     web:
         binds:
-            - /lzcapp/var/web:/donetick-data
+            - /lzcapp/var/donetick-data:/donetick-data
             - /lzcapp/var/config:/config
         command: /donetick
         environment:
             - DT_ENV=selfhosted
+            - DT_SQLITE_PATH=/donetick-data/donetick.db
+            - DT_STORAGE_STORAGE_TYPE=local
+            - DT_STORAGE_BASE_PATH=/donetick-data/uploads
+            - DT_STORAGE_MAX_FILE_SIZE=20971520
+            - DT_STORAGE_MAX_USER_STORAGE=10737418240
             - DT_JWT_SECRET={{ stable_secret "donetick-jwt-secret" | sha256sum }}
         image: donetick/donetick@sha256:2a9bc9ef5e874d74351b8711d2950bb4cd7df83ab24cf6cbab5f97b1450a5673
